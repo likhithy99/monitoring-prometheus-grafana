@@ -1,0 +1,64 @@
+global:
+  resolve_timeout: 5m
+
+# ── ROUTING TREE ───────────────────────────────────────────────────────────────
+#
+# Default receiver is 'null' — alerts appear in the Alertmanager UI at
+# localhost:9093 but are not forwarded anywhere. The stack starts and runs
+# cleanly without any external configuration.
+#
+# ── TO ENABLE SLACK NOTIFICATIONS ─────────────────────────────────────────────
+#   1. Create an Incoming Webhook app at https://api.slack.com/apps
+#      (New App → From Scratch → Incoming Webhooks → Activate → Add Webhook)
+#   2. Copy the webhook URL and paste it into the 'slack' receiver below.
+#   3. Change `receiver: 'null'` at the top of this route block to `receiver: 'slack'`
+#   4. Reload config without restart:
+#        curl -X POST http://localhost:9093/-/reload
+#      or restart the container:
+#        docker compose restart alertmanager
+# ──────────────────────────────────────────────────────────────────────────────
+
+route:
+  # ↓ Change to 'slack' after filling in your webhook URL below.
+  receiver: 'null'
+  group_by: ['alertname', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: 'null'       # ← change to 'slack' to get paged on critical alerts
+    - matchers:
+        - severity = "warning"
+      receiver: 'null'       # ← change to 'slack' to get paged on warnings
+
+receivers:
+  # No-op receiver — swallows alerts silently.
+  - name: 'null'
+
+  # Slack receiver — fill in your webhook URL, then update the route above.
+  - name: 'slack'
+    slack_configs:
+      - api_url: 'https://hooks.slack.com/services/REPLACE/WITH/YOUR_WEBHOOK_URL'
+        channel: '#monitoring-alerts'
+        send_resolved: true
+        icon_emoji: ':fire:'
+        title: >-
+          [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}]
+          {{ .CommonLabels.alertname }}
+        text: |-
+          {{ range .Alerts }}
+          *Severity:* {{ .Labels.severity | toUpper }}
+          *Summary:* {{ .Annotations.summary }}
+          *Details:* {{ .Annotations.description }}
+          {{ end }}
+
+# Suppress warning-severity duplicates when a critical alert for the same
+# alertname + instance is already firing.
+inhibit_rules:
+  - source_matchers:
+      - severity = "critical"
+    target_matchers:
+      - severity = "warning"
+    equal: ['alertname', 'instance']

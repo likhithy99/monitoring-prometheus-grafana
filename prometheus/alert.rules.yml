@@ -1,0 +1,60 @@
+groups:
+  - name: host.rules
+    rules:
+
+      # Fires when CPU usage exceeds 80% for a sustained 2-minute window.
+      # The stress container (demo profile) reliably triggers this within ~30s of startup.
+      - alert: HighCPUUsage
+        expr: >
+          100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: >-
+            CPU usage is {{ printf "%.1f" $value }}% (threshold: 80%)
+            on instance {{ $labels.instance }}. Has been above threshold for >2 minutes.
+
+      # Fires when memory usage exceeds 90% for a sustained 2-minute window.
+      - alert: HighMemoryUsage
+        expr: >
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: >-
+            Memory usage is {{ printf "%.1f" $value }}% (threshold: 90%)
+            on instance {{ $labels.instance }}.
+
+      # Fires when any Prometheus scrape target stops responding for 1 minute.
+      - alert: InstanceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target {{ $labels.instance }} is unreachable"
+          description: >-
+            Prometheus job "{{ $labels.job }}" target "{{ $labels.instance }}"
+            has been unreachable for more than 1 minute.
+
+  - name: app.rules
+    rules:
+
+      # Fires when the sample-app error rate (5xx responses) exceeds 5% over 2 minutes.
+      - alert: HighErrorRate
+        expr: >
+          sum(rate(http_requests_total{job="sample-app", status_code=~"5.."}[2m]))
+          /
+          sum(rate(http_requests_total{job="sample-app"}[2m])) * 100 > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on sample-app"
+          description: >-
+            sample-app is returning {{ printf "%.1f" $value }}% 5xx errors
+            (threshold: 5%) over the last 2 minutes.

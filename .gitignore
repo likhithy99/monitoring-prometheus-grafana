@@ -1,0 +1,28 @@
+# Docker volumes (if mounted locally)
+data/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor directories
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Env files
+.env
+.env.local
+
+# Grafana local config overrides
+grafana/grafana.ini
+
+# Prometheus rule files generated locally
+prometheus/rules/
+
+# AI tooling artifacts
+.claude/
+memory/
+CLAUDE.md
